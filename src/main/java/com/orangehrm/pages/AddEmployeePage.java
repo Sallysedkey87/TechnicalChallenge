@@ -8,6 +8,8 @@ public class AddEmployeePage extends BasePage {
     private final By pimMenu =
             By.xpath("//span[normalize-space()='PIM']/ancestor::a");
 
+    private final By addEmployeeHeader =
+            By.xpath("//h6[normalize-space()='Add Employee']");
     private final By addEmployeeMenu =
             By.xpath("//a[normalize-space()='Add Employee']");
 
@@ -36,9 +38,10 @@ public class AddEmployeePage extends BasePage {
     public void navigateToAddEmployee() {
 
         click(pimMenu);
+
         click(addEmployeeMenu);
 
-        waitForPageToLoad(personalDetailsHeader);
+        waitForElementToBeVisible(addEmployeeHeader);
     }
 
     public void addEmployee(String firstName, String lastName) {
@@ -51,11 +54,12 @@ public class AddEmployeePage extends BasePage {
 
     public void clickSave() {
 
+
         click(saveButton);
 
         waitForSuccessToast();
 
-        waitForPageToLoad(personalDetailsHeader);
+        waitForElementToBeVisible(personalDetailsHeader);
     }
 
     public void waitForSuccessToast() {
