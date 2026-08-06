@@ -29,7 +29,7 @@
             <artifactId>selenium-java</artifactId>
             <version>${selenium.version}</version>
         </dependency>
-        
+
         <!-- Selenium DevTools for CDP support -->
         <dependency>
             <groupId>org.seleniumhq.selenium</groupId>

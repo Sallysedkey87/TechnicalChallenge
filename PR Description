@@ -1,0 +1,11 @@
+### Summary
+
+Implemented an end-to-end automation scenario for OrangeHRM PIM Add Employee using the existing Page Object Model framework.
+
+The test creates a unique employee by appending the current timestamp to the first name, captures the auto-generated Employee ID after saving, and validates the employee using two independent search strategies.
+
+The Employee List verification intentionally avoids row indexes and dynamically generated identifiers. Instead, it locates the employee row using the visible employee name and then applies XPath axis traversal (ancestor:: together with preceding-sibling:: / following-sibling:: depending on the table layout) to retrieve the corresponding Employee ID from the same row.
+
+This locator strategy is resilient to table re-ordering and concurrent test execution because it relies on business data rather than row position.
+
+All synchronization is implemented using explicit waits (WebDriverWait / ExpectedConditions). No Thread.sleep() calls were introduced.

@@ -1,0 +1,13 @@
+1. Reviewed the existing automation framework and repository structure.
+
+2. Designed AddEmployeePage following the existing BasePage implementation.
+
+3. Designed EmployeeListPage using dynamic XPath locators.
+
+4. Implemented XPath Axis Traversal to retrieve Employee ID from the matching employee row.
+
+5. Designed explicit wait strategy for Success Toast and Employee Search.
+
+6. Created end-to-end TestNG scenario covering employee creation and verification.
+
+7. Reviewed locator stability and improved maintainability.

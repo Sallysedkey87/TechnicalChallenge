@@ -1,0 +1,46 @@
+1. Rejected using Thread.sleep() to wait for autocomplete and Success Toast.
+
+Reason:
+The assessment explicitly requires explicit waits.
+
+------------------------------------------------------
+
+2. Modified row lookup from positional XPath:
+
+//div[@role='row'][2]
+
+to
+
+Dynamic row matching using Employee Name and XPath Axis Traversal.
+
+Reason:
+The table order changes after sorting and concurrent executions.
+
+------------------------------------------------------
+
+3. Modified Search Button locator
+
+From
+
+//button[@type='submit']
+
+To
+
+//button[normalize-space()='Search']
+
+Reason:
+More specific and avoids matching multiple submit buttons.
+
+------------------------------------------------------
+
+4. Replaced generic page-load waits with waits targeting business elements such as the Employee Name search field and table rows.
+
+Reason:
+OrangeHRM updates the page asynchronously after search operations.
+
+------------------------------------------------------
+
+5. Captured Employee ID using getAttribute("value") instead of getText().
+
+Reason:
+Employee ID is displayed inside an input element.
