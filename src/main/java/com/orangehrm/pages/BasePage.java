@@ -1,6 +1,7 @@
 package com.orangehrm.pages;
 
 import org.openqa.selenium.By;
+import org.openqa.selenium.ElementClickInterceptedException;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
@@ -9,13 +10,11 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
 
-/**
- * Base Page class that all page objects should extend
- * Contains common methods used across all pages
- */
+
 public class BasePage {
     protected WebDriver driver;
     protected WebDriverWait wait;
+    private final By formLoader = By.cssSelector(".oxd-form-loader");
 
     public BasePage(WebDriver driver) {
         this.driver = driver;
@@ -35,7 +34,22 @@ public class BasePage {
     }
 
     protected void click(By locator) {
-        waitForElementToBeClickable(locator).click();
+        waitForLoaderToDisappear();
+        try {
+            waitForElementToBeClickable(locator).click();
+        } catch (ElementClickInterceptedException e) {
+            // Retry once after the overlay disappears to handle brief loader flashes.
+            waitForLoaderToDisappear();
+            waitForElementToBeClickable(locator).click();
+        }
+    }
+
+    protected void waitForLoaderToDisappear() {
+        try {
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(formLoader));
+        } catch (Exception ignored) {
+            // Continue with element-based waits when loader is not present/trackable.
+        }
     }
 
     protected void type(By locator, String text) {
@@ -73,12 +87,9 @@ public class BasePage {
         return driver.getCurrentUrl();
     }
 
-    /**
-     * Wait for the page to be completely loaded (DOM ready state = complete)
-     */
+
     protected void waitForPageToLoad() {
         try {
-            // Wait for the document to be ready, but with a shorter timeout (15s instead of 30s)
             WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(15));
             shortWait.until(driver -> {
                 try {
@@ -95,10 +106,7 @@ public class BasePage {
         }
     }
 
-    /**
-     * Wait for the page to be loaded and a specific element to be visible
-     * @param locator The element locator to wait for
-     */
+
     protected void waitForPageToLoad(By locator) {
         waitForPageToLoad();
         waitForElementToBeVisible(locator);
