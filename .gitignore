@@ -1,6 +1,7 @@
 # Ignore build outputs
 target/
 build/
+*.class
 
 # Ignore IDE files
 .idea/
@@ -17,6 +18,8 @@ Thumbs.db
 # Ignore test outputs
 test-output/
 screenshots/
+test-screenshots/
+logs/
 *.log
 
 # Ignore Maven wrapper
@@ -29,3 +32,8 @@ ExtentReport.html
 extent-reports/
 allure-results/
 allure-report/
+healenium-report/
+
+# Ignore local credential overrides — never commit real values here
+.env
+deliverables/Task_Record.mp4

@@ -1,222 +1,100 @@
-# OrangeHRM Test Automation Framework
+# OrangeHRM Test Automation
 
-## Overview
-This is a comprehensive test automation framework for OrangeHRM application, built using Selenium WebDriver, TestNG, and Java with Page Object Model (POM) design pattern.
+Selenium + TestNG automation for OrangeHRM, built around a PIM Add
+Employee scenario: log in, add an employee with a unique name, verify the
+auto-generated Employee ID in the Employee List by both name search and
+ID search.
 
-## Technologies Used
-- **Java 11** - Programming language
-- **Selenium WebDriver 4.18.0** - Web automation
-- **TestNG 7.9.0** - Test framework
-- **Maven** - Build and dependency management
-- **WebDriverManager 5.6.3** - Automatic driver management
-- **ExtentReports 5.1.1** - Test reporting
-- **Apache POI 5.2.5** - Excel data handling
+## Stack
 
-## Framework Architecture
+- Java 17, Maven
+- Selenium 4.29 (Selenium Manager resolves drivers automatically)
+- TestNG 7.9
+- Log4j2
+- Allure (`@Step` annotations — dependency still needs adding to
+  `pom.xml`, see Known Gaps below)
 
-### Design Pattern
-- **Page Object Model (POM)** - Separates page elements and test logic
-- **Page Factory** - For element initialization
-- **Data-Driven Testing** - Test data stored in config.properties
+## Project structure
 
-### Project Structure
 ```
-OrangeHRMTest/
-├── src/
-│   ├── main/
-│   │   └── java/
-│   │       └── com/orangehrm/
-│   │           ├── pages/           # Page Object classes
-│   │           │   ├── BasePage.java
-│   │           │   ├── LoginPage.java
-│   │           │   └── DashboardPage.java
-│   │           └── utils/           # Utility classes
-│   │               ├── ConfigReader.java
-│   │               ├── ScreenshotUtil.java
-│   │               └── ExtentReportManager.java
-│   └── test/
-│       ├── java/
-│       │   └── com/orangehrm/
-│       │       ├── base/            # Base test class
-│       │       │   └── BaseTest.java
-│       │       └── tests/           # Test classes
-│       │           └── LoginTest.java
-│       └── resources/
-│           └── config.properties    # Configuration file
-├── pom.xml                          # Maven dependencies
-├── testng.xml                       # TestNG suite configuration
-└── README.md                        # This file
+src/main/java/com/orangehrm/
+├── driver/      DriverManager (thread-safe lifecycle), DriverFactory (creation only)
+├── core/        BasePage — shared driver access + navigation for page objects
+├── elements/    ElementActions — centralized waits/interactions, ElementInteractionException
+├── config/      ConfigReader — classpath-loaded, system property -> env var -> file priority chain
+├── utils/       ScreenshotUtil (Allure attachment), ExtentReportManager (legacy, unused by current tests)
+├── listeners/   TestListener — Allure/logging bridge for TestNG events
+└── pages/       LoginPage, DashboardPage, EmployeeListPage, AddEmployeePage
+
+src/test/java/com/orangehrm/tests/
+├── BaseTest.java          Driver lifecycle only — create in setUp, unload in tearDown
+├── LoginTest.java         Login scenario
+└── AddEmployeeTest.java   Add Employee + verify in list (name search + ID cross-check)
 ```
 
-## Test Cases Covered
+## Setup
 
-### Login Test Scenarios
-1. ✅ **Valid Login** - Login with correct username and password
-2. ✅ **Invalid Username** - Login with wrong username
-3. ✅ **Invalid Password** - Login with wrong password
-4. ✅ **Blank Credentials** - Login without entering any credentials
-5. ✅ **Blank Username** - Login with only password
-6. ✅ **Blank Password** - Login with only username
-7. ✅ **Special Characters** - Login with special characters in username
-8. ✅ **SQL Injection** - Security test for SQL injection
-9. ✅ **Case Sensitivity** - Test username case sensitivity
-10. ✅ **Forgot Password Link** - Verify forgot password link is present
+Credentials come from `config.properties` (`valid.username` / `valid.password`).
+These are OrangeHRM's public demo credentials — acceptable for the shared
+demo instance this points at, but should move to environment variables for
+any real target application.
 
-## Prerequisites
-- Java JDK 11 or higher
-- Maven 3.6 or higher
-- Chrome browser (or Firefox/Edge)
-
-## Setup Instructions
-
-### 1. Clone the Repository
 ```bash
-cd /Users/sallysedky/Downloads/OrangeHRMTest
+export APP_USERNAME=Admin
+export APP_PASSWORD=admin123
 ```
 
-### 2. Install Dependencies
-```bash
-mvn clean install
-```
+## Running tests
 
-### 3. Configure Test Data
-Edit `src/test/resources/config.properties` to customize:
-- Browser type (chrome/firefox/edge)
-- Application URL
-- Test credentials
-- Timeouts and wait times
-
-### 4. Run Tests
-
-#### Run all tests
 ```bash
 mvn test
 ```
 
-#### Run specific test class
+Override the browser at runtime:
+
 ```bash
-mvn test -Dtest=LoginTest
+mvn test -DBROWSER=firefox
 ```
 
-#### Run tests using TestNG XML
-```bash
-mvn test -DsuiteXmlFile=testng.xml
-```
+## Design notes
 
-#### Run in headless mode
-Change `headless=true` in config.properties
+- **One class per page** (Page Object Model) — locators are `private`,
+  methods expose user behaviour.
+- **Thread-safe by design** — `DriverManager` uses `ThreadLocal<WebDriver>`
+  wrapped in `ThreadGuard.protect()`.
+- **No hardcoding** — timeouts and base URL come from `ConfigReader`,
+  never inline in code.
+- **Fail fast** — `ElementActions` never swallows an exception; failures
+  throw `ElementInteractionException` with the locator and action that
+  failed.
+- **Explicit waits only** — no `Thread.sleep`, no implicit waits. The
+  success-toast wait (`AddEmployeePage.waitForSuccessToastToAppearAndDisappear`)
+  waits for visibility then invisibility via `ExpectedConditions`.
+- **Locator resilience** — `EmployeeListPage.getEmployeeIdForName` finds
+  the target row by matching both name parts as cell text within the same
+  row container, then walks to the ID cell in that row. No row index or
+  positional locator, so table re-sorts or concurrent inserts elsewhere in
+  the list can't point it at the wrong employee.
 
-## Reports
+## Known gaps (tracked, not yet resolved)
 
-### ExtentReports
-- Location: `test-output/ExtentReport.html`
-- Open in browser to view detailed test results
-- Includes screenshots for failed tests
+- **Allure dependency isn't in `pom.xml` yet** — `@Step` annotations are
+  used throughout but won't resolve until `allure-testng` is added.
+- **Log4j2 dependency isn't in `pom.xml` yet** — same story; needs
+  `log4j-api`/`log4j-core` plus a `log4j2.xml` in `src/test/resources`.
+- **Employee Name search autocomplete is unverified** — `EmployeeListPage.searchByName`
+  types and submits directly; unconfirmed whether this screen's search
+  field needs a suggestion selected first to actually filter.
+- **Success toast inner markup is unverified** — the container id
+  (`oxd-toaster_1`) is confirmed from the real DOM, but the message
+  paragraph's exact class was not captured at actual save-time.
+- `AddUserPage.java`, `SystemUsersPage.java`, and the old constructor-injected
+  `pages.BasePage.java` are leftover from the original repo, unrelated to
+  the Add Employee task, and not wired into anything current.
 
-### TestNG Reports
-- Location: `test-output/index.html`
-- Default TestNG HTML report
+## AI usage
 
-### Screenshots
-- Location: `screenshots/`
-- Automatically captured on test failure
-- Named with test name and timestamp
-
-## Configuration
-
-### config.properties
-```properties
-# Application URL
-app.url=https://opensource-demo.orangehrmlive.com/web/index.php/auth/login
-
-# Browser Configuration
-browser=chrome
-headless=false
-
-# Test Credentials
-valid.username=Admin
-valid.password=admin123
-
-# Timeouts (in seconds)
-implicit.wait=10
-explicit.wait=20
-page.load.timeout=30
-```
-
-## Key Features
-
-### 1. **Robust Wait Strategies**
-- Implicit and explicit waits
-- Custom wait methods in BasePage
-
-### 2. **Screenshot on Failure**
-- Automatic screenshot capture
-- Attached to ExtentReports
-
-### 3. **Detailed Logging**
-- Step-by-step logging in reports
-- Console logging for debugging
-
-### 4. **Cross-Browser Support**
-- Chrome, Firefox, Edge
-- Automatic driver management
-
-### 5. **Reusable Components**
-- BasePage with common methods
-- BaseTest with setup/teardown
-- Utility classes for common operations
-
-### 6. **Easy Maintenance**
-- Page Object Model
-- Centralized configuration
-- Modular design
-
-## Extending the Framework
-
-### Add New Page Object
-1. Create new class extending `BasePage`
-2. Define locators as private By objects
-3. Create methods for page actions
-
-### Add New Test
-1. Create test class extending `BaseTest`
-2. Initialize page objects in `@BeforeMethod`
-3. Write test methods with `@Test` annotation
-
-### Add Test Data
-- Add to `config.properties` for simple data
-- Create Excel files for data-driven testing
-
-## Troubleshooting
-
-### Common Issues
-
-**Issue**: WebDriver not found
-- **Solution**: WebDriverManager handles this automatically, ensure internet connection
-
-**Issue**: Element not found
-- **Solution**: Increase wait times in config.properties
-
-**Issue**: Tests fail on first run
-- **Solution**: Check internet connection and application availability
-
-## Best Practices Implemented
-
-✅ Page Object Model design pattern
-✅ DRY (Don't Repeat Yourself) principle
-✅ Proper wait strategies
-✅ Exception handling
-✅ Meaningful test names
-✅ Detailed reporting
-✅ Screenshot on failure
-✅ Configuration management
-✅ Parallel execution support (configurable)
-
-## Author
-Automation Test Engineer
-
-## Version
-1.0.0
-
-## Last Updated
-February 2026
+This project was built iteratively with AI assistance. See
+`AI_Prompt_Log.md` in the project's external resources folder for the
+full prompt log and notes on any AI-suggested code that was rejected or
+rewritten.
