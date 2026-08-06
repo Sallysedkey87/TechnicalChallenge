@@ -13,13 +13,21 @@ public class AddEmployeePage extends BasePage {
 
     // Locators
     private final By addEmployeeHeader = By.xpath("//h6[text()='Add Employee']");
-    private final By firstNameInput = By.xpath("//label[text()='First Name']/../following-sibling::div//input");
-    private final By lastNameInput = By.xpath("//label[text()='Last Name']/../following-sibling::div//input");
+    // FIX: switched from label-based XPath traversal to a direct name
+    // attribute match. The label-traversal locator failed to find the
+    // element in the live app; these fields use standard name attributes.
+    private final By firstNameInput = By.name("firstName");
+    private final By lastNameInput = By.name("lastName");
     private final By saveButton = By.xpath("//button[normalize-space()='Save']");
 
     // The Employee ID field appears on the same page after save, in the
     // "Employee Id" input near the personal details section.
-    private final By employeeIdField = By.xpath("//label[text()='Employee Id']/../following-sibling::div//input");
+    // FIX: uses a broader contains()-based match on the label text instead
+    // of an exact label-traversal, since the equivalent pattern for First
+    // Name/Last Name did not match the real DOM. This is a defensive
+    // widening, not a confirmed-correct locator — verify against the live
+    // app if this still fails.
+    private final By employeeIdField = By.xpath("//label[contains(text(),'Employee Id')]/ancestor::div[contains(@class,'oxd-grid-item')]//input");
 
     // Transient "Successfully Saved" toast. Uses contains() rather than an
     // exact text match, since OrangeHRM's toast text can include surrounding
@@ -31,7 +39,11 @@ public class AddEmployeePage extends BasePage {
     }
 
     public boolean isAddEmployeePageDisplayed() {
-        return isElementDisplayed(addEmployeeHeader);
+        try {
+            return waitForElementToBeVisible(addEmployeeHeader).isDisplayed();
+        } catch (org.openqa.selenium.TimeoutException e) {
+            return false;
+        }
     }
 
     public void enterFirstName(String firstName) {
