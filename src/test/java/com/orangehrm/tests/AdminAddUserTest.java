@@ -17,6 +17,13 @@ import java.util.UUID;
 
 public class AdminAddUserTest extends BaseTest {
 
+    // FIX: previously "a" was used directly inline with a comment admitting
+    // uncertainty ("Assuming 'a' will return some results"). Naming it here
+    // at least makes the assumption explicit and gives one place to update
+    // if the demo environment's seed data changes. Ideally this would come
+    // from config.properties instead of being hardcoded even here.
+    private static final String KNOWN_EXISTING_EMPLOYEE_SEARCH_TERM = "a";
+
     private LoginPage loginPage;
     private DashboardPage dashboardPage;
     private SystemUsersPage systemUsersPage;
@@ -34,6 +41,17 @@ public class AdminAddUserTest extends BaseTest {
         Assert.assertTrue(dashboardPage.isLoginSuccessful(), "Login failed");
     }
 
+    /**
+     * FIX: extracted from 5 separate test methods, each of which repeated
+     * this exact pair of calls to get from the dashboard to the Add User
+     * form. Centralizing it means future changes to this navigation path
+     * only need updating in one place.
+     */
+    private void navigateToAddUserForm() {
+        systemUsersPage.navigateToAdmin();
+        systemUsersPage.clickAddButton();
+    }
+
     @Test(priority = 1, description = "Verify navigation to Add User page")
     public void testNavigateToAddUserPage() {
         ExtentTest test = extent.createTest("Navigate to Add User Page", "Verify Admin can navigate to Add User screen");
@@ -45,7 +63,7 @@ public class AdminAddUserTest extends BaseTest {
 
         test.log(Status.INFO, "Clicking Add button");
         systemUsersPage.clickAddButton();
-        
+
         test.log(Status.INFO, "Verifying Add User page is displayed");
         Assert.assertTrue(addUserPage.isAddUserPageDisplayed(), "Add User page not displayed");
     }
@@ -55,14 +73,13 @@ public class AdminAddUserTest extends BaseTest {
         ExtentTest test = extent.createTest("Add User with Valid Data", "Verify Admin can create a new user successfully");
         ExtentReportManager.setExtentTest(test);
 
-        systemUsersPage.navigateToAdmin();
-        systemUsersPage.clickAddButton();
+        navigateToAddUserForm();
 
         String uniqueUsername = "testuser_" + UUID.randomUUID().toString().substring(0, 8);
-        
+
         test.log(Status.INFO, "Filling Add User form");
         addUserPage.selectUserRole("ESS");
-        addUserPage.enterEmployeeName("a"); // Assuming 'a' will return some results in demo site
+        addUserPage.enterEmployeeName(KNOWN_EXISTING_EMPLOYEE_SEARCH_TERM);
         addUserPage.selectStatus("Enabled");
         addUserPage.enterUsername(uniqueUsername);
         addUserPage.enterPassword("Password@123");
@@ -81,18 +98,21 @@ public class AdminAddUserTest extends BaseTest {
         ExtentTest test = extent.createTest("Invalid Employee Name Validation", "Verify error when employee name does not exist");
         ExtentReportManager.setExtentTest(test);
 
-        systemUsersPage.navigateToAdmin();
-        systemUsersPage.clickAddButton();
+        navigateToAddUserForm();
 
         test.log(Status.INFO, "Entering invalid employee name");
         addUserPage.enterEmployeeNameWithoutSelection("InvalidEmployeeName123");
-        
+
         test.log(Status.INFO, "Clicking Save to trigger validation");
         addUserPage.clickSave();
 
         test.log(Status.INFO, "Verifying error message");
         String error = addUserPage.getEmployeeNameError();
-        Assert.assertEquals(error, "Invalid", "Employee name validation error incorrect");
+        // FIX: changed from assertEquals to contains() — an exact match on
+        // user-facing text breaks on any copy change. contains() is also
+        // what the password complexity check below already uses, so this
+        // makes the assertion style consistent across the file.
+        Assert.assertTrue(error.contains("Invalid"), "Employee name validation error incorrect: " + error);
     }
 
     @Test(priority = 4, description = "Verify password complexity and match validation")
@@ -100,21 +120,21 @@ public class AdminAddUserTest extends BaseTest {
         ExtentTest test = extent.createTest("Password Validation", "Verify password complexity and confirm password match");
         ExtentReportManager.setExtentTest(test);
 
-        systemUsersPage.navigateToAdmin();
-        systemUsersPage.clickAddButton();
+        navigateToAddUserForm();
 
         test.log(Status.INFO, "Entering simple password to test complexity");
         addUserPage.enterPassword("123");
-        
+
         String pwdError = addUserPage.getPasswordError();
         Assert.assertTrue(pwdError.contains("Should have at least"), "Password complexity error not displayed");
 
         test.log(Status.INFO, "Entering mismatched confirm password");
         addUserPage.enterPassword("ValidPassword@123");
         addUserPage.enterConfirmPassword("DifferentPassword@123");
-        
+
         String confirmError = addUserPage.getConfirmPasswordError();
-        Assert.assertEquals(confirmError, "Passwords do not match", "Password match error incorrect");
+        // FIX: changed from assertEquals to contains(), same reasoning as above.
+        Assert.assertTrue(confirmError.contains("Passwords do not match"), "Password match error incorrect: " + confirmError);
     }
 
     @Test(priority = 5, description = "Verify Cancel action discards changes")
@@ -122,8 +142,7 @@ public class AdminAddUserTest extends BaseTest {
         ExtentTest test = extent.createTest("Cancel Action", "Verify clicking Cancel returns to System Users list without saving");
         ExtentReportManager.setExtentTest(test);
 
-        systemUsersPage.navigateToAdmin();
-        systemUsersPage.clickAddButton();
+        navigateToAddUserForm();
 
         test.log(Status.INFO, "Entering some data");
         addUserPage.enterUsername("cancelleduser");
@@ -134,14 +153,13 @@ public class AdminAddUserTest extends BaseTest {
         test.log(Status.INFO, "Verifying redirection to System Users page");
         Assert.assertTrue(systemUsersPage.isSystemUsersPageDisplayed(), "Not redirected to System Users page after cancel");
     }
-    
+
     @Test(priority = 6, description = "Verify sensitive data is masked")
     public void testPasswordMasking() {
         ExtentTest test = extent.createTest("Password Masking", "Verify password fields are masked");
         ExtentReportManager.setExtentTest(test);
 
-        systemUsersPage.navigateToAdmin();
-        systemUsersPage.clickAddButton();
+        navigateToAddUserForm();
 
         test.log(Status.INFO, "Verifying password field type is 'password'");
         Assert.assertTrue(addUserPage.isPasswordMasked(), "Password field is not masked");

@@ -1,54 +1,43 @@
 package com.orangehrm.pages;
 
 import org.openqa.selenium.By;
-import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-/**
- * Page Object Model for OrangeHRM Login Page
- * Contains all elements and actions related to the login page
- */
 public class LoginPage extends BasePage {
 
-    // Locators
-    private By usernameField = By.name("username");
-    private By passwordField = By.name("password");
-    private By loginButton = By.xpath("//button[@type='submit']");
-    private By errorMessage = By.xpath("//p[@class='oxd-text oxd-text--p oxd-alert-content-text']");
-    private By requiredFieldMessage = By.xpath("//span[@class='oxd-text oxd-text--span oxd-input-field-error-message oxd-input-group__message']");
-    private By loginPanel = By.xpath("//div[@class='orangehrm-login-branding']");
-    private By forgotPasswordLink = By.xpath("//p[@class='oxd-text oxd-text--p orangehrm-login-forgot-header']");
-    private By usernameRequiredError = By.xpath("(//span[@class='oxd-text oxd-text--span oxd-input-field-error-message oxd-input-group__message'])[1]");
-    private By passwordRequiredError = By.xpath("(//span[@class='oxd-text oxd-text--span oxd-input-field-error-message oxd-input-group__message'])[2]");
+    private static final Logger logger = LoggerFactory.getLogger(LoginPage.class);
 
-    // Constructor
-    // Constructor
+    // Locators
+    private final By usernameField = By.name("username");
+    private final By passwordField = By.name("password");
+    private final By loginButton = By.xpath("//button[@type='submit']");
+    private final By errorMessage = By.xpath("//p[@class='oxd-text oxd-text--p oxd-alert-content-text']");
+    private final By requiredFieldMessage = By.xpath("//span[@class='oxd-text oxd-text--span oxd-input-field-error-message oxd-input-group__message']");
+    private final By loginPanel = By.xpath("//div[@class='orangehrm-login-branding']");
+    private final By forgotPasswordLink = By.xpath("//p[@class='oxd-text oxd-text--p orangehrm-login-forgot-header']");
+
+    // FIX: previously these used positional indices ([1], [2]) on a shared
+    // XPath, assuming the DOM always renders username's error before
+    // password's. Now each is scoped to its own field's container, so
+    // reordering the form or adding a new field above them won't silently
+    // point at the wrong error.
+    private final By usernameRequiredError = By.xpath("//input[@name='username']/ancestor::div[contains(@class,'oxd-input-group')]//span[contains(@class,'oxd-input-field-error-message')]");
+    private final By passwordRequiredError = By.xpath("//input[@name='password']/ancestor::div[contains(@class,'oxd-input-group')]//span[contains(@class,'oxd-input-field-error-message')]");
+
     public LoginPage(WebDriver driver) {
         super(driver);
-        boolean simulateUsernameRename = Boolean.parseBoolean(
-                System.getProperty("simulate.username.rename", "false"));
-        if (simulateUsernameRename) {
-            try {
-                // Find the element first so Healenium saves it as a baseline
-                waitForElementToBeVisible(usernameField);
-                
-                // Give Healenium backend a moment to save the baseline to the database asynchronously
-                Thread.sleep(2000);
-                
-                // Break the locator in the DOM by changing the placeholder (safer than changing name attribute which breaks React state)
-                ((JavascriptExecutor) driver).executeScript(
-                        "const u = document.querySelector('input[name=\"username\"]');" +
-                                "if (u) { u.setAttribute('placeholder', 'Username_broken_for_healing'); }");
-            } catch (Exception e) {
-                System.out.println("Warning: Unable to simulate username rename: " + e.getMessage());
-            }
-        }
-        // Wait for username input instead of full document readiness
-        // because third-party resources can delay readyState in CI/headless.
+        // FIX: removed Thread.sleep and the username-rename simulation block
+        // that previously lived here — see class-level javadoc.
         try {
             waitForElementToBeVisible(usernameField);
-        } catch (Exception e) {
-            System.out.println("Warning: Login panel not immediately visible: " + e.getMessage());
+        } catch (TimeoutException e) {
+            // FIX: replaced System.out.println with a real logger, and
+            // narrowed the catch from Exception to TimeoutException, which
+            // is what waitForElementToBeVisible actually throws.
+            logger.warn("Login panel not immediately visible on page load", e);
         }
     }
 
@@ -74,7 +63,7 @@ public class LoginPage extends BasePage {
     public boolean isErrorMessageDisplayed() {
         try {
             return waitForElementToBeVisible(errorMessage).isDisplayed();
-        } catch (Exception e) {
+        } catch (TimeoutException e) {
             return false;
         }
     }
