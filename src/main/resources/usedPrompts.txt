@@ -1,0 +1,86 @@
+Used Prompts Log
+
+You are acting as a senior software architect and security reviewer.
+I will provide you with a Java Selenium BDD repository that follows the Page Object Model.
+Your task is to perform a complete code review with the following focus areas:
+
+1. **Code Quality & Maintainability**
+   - Check adherence to Java best practices (naming conventions, modularity, DRY principles).
+   - Evaluate Page Object Model implementation (separation of concerns, reusability).
+   - Identify redundant, duplicated, or overly complex code.
+   - Suggest refactoring opportunities.
+
+2. **BDD Practices**
+   - Review Gherkin feature files for clarity, readability, and proper step definitions.
+   - Ensure step definitions are reusable and not tightly coupled to UI details.
+   - Check alignment between scenarios and business logic.
+
+3. **Security**
+   - Detect hardcoded credentials, secrets, or sensitive data.
+   - Identify insecure handling of input/output (e.g., unvalidated data, unsafe waits).
+   - Highlight dependency vulnerabilities (outdated Selenium, Cucumber, TestNG, etc.).
+   - Recommend secure coding practices (e.g., avoiding reflection abuse, safe logging).
+
+4. **Testing & Reliability**
+   - Assess test coverage and robustness of assertions.
+   - Check for flaky test patterns (thread.sleep, brittle locators).
+   - Recommend improvements for CI/CD integration and reporting.
+
+5. **Project Structure & Tooling**
+   - Evaluate folder/package organization.
+   - Review build configuration (Maven/Gradle) for dependency management.
+   - Suggest linters, static analysis tools, and security scanners (e.g., SpotBugs, OWASP Dependency-Check).
+
+6. **Overall Assessment**
+   - Provide a summary of critical issues that make this repo unsuitable for production use.
+   - Rank issues by severity: High (security/maintainability blockers), Medium, Low.
+   - Provide actionable recommendations to bring the repo up to industry standards.
+
+Deliver the review in a structured format:
+- **Strengths**
+- **Weaknesses**
+- **Security Risks**
+- **Best Practice Violations**
+- **Actionable Recommendations**
+
+Now take all of the review comments you generated (including strengths, weaknesses, security risks, best practice violations, and actionable recommendations) and compile them into a single plain text file.
+
+Requirements:
+- File name: reviewComments.txt
+- Location: src/main/resources/
+- Format: plain text (no markdown, no extra formatting)
+- Content:
+  * Start with a header line: "Code Review Report"
+  * Then list all comments grouped by category:
+    - Strengths
+    - Weaknesses
+    - Security Risks
+    - Best Practice Violations
+    - Actionable Recommendations
+    - Framework Improvement Suggestions
+- Each comment should be on its own line, concise and clear.
+- Under "Framework Improvement Suggestions", provide specific guidance on how to fix and modernize the overall Selenium BDD Page Object framework:
+  * Improvements to project structure
+  * Better use of Page Object Model
+  * Enhancements to test reliability and maintainability
+  * Security‑aware coding practices
+  * Recommended tools (linters, scanners, CI/CD integrations)
+- Ensure the file is complete and ready to be saved directly into the repo.
+
+Output the full text content exactly as it should appear inside reviewComments.txt.
+
+Now create another plain text file that collects all the prompts I have used during this review process.
+
+Requirements:
+- File name: usedPrompts.txt
+- Location: src/main/resources/
+- Format: plain text (no markdown, no extra formatting)
+- Content:
+  * Start with a header line: "Used Prompts Log"
+  * Then list each prompt I provided to you in chronological order.
+  * Each prompt should be separated by a blank line for readability.
+  * Do not add commentary or analysis — just the exact prompt text as I gave it to you.
+
+Ensure the file is complete and ready to be saved directly into the repo.
+
+Finally, output the full text content exactly as it should appear inside usedPrompts.txt.
