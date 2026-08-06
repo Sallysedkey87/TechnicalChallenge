@@ -1,0 +1,91 @@
+Code Review Report
+
+STRENGTHS
+- Clean POM layering: LoginPage, DashboardPage, SystemUsersPage, and AddUserPage all extend a shared BasePage.
+- Locators are declared as private By fields; no WebElement objects are leaked to test classes.
+- Test classes never touch the driver or locators directly, keeping the test layer thin.
+- CI secrets (MAIL_SALLYSEDKY, MAIL_PASSWORD) are correctly pulled from GitHub Actions secrets, not hardcoded.
+- Teardown hooks (@AfterMethod(alwaysRun=true), @AfterSuite(alwaysRun=true)) in BaseTest guarantee driver cleanup and report flush even on failure.
+- .gitignore covers the major generated-artifact directories such as target/, test-output/, extent-reports/, and allure-results/.
+- Reasonable CI matrix covering chrome and edge browsers, with artifact upload for reports and screenshots.
+
+WEAKNESSES
+- No BDD layer exists at all: there are no .feature files, no step-definition classes, and no Cucumber dependency, despite the framework being expected to follow BDD.
+- Two competing base test classes exist (BaseTest and BaseTestWithSeleniumManager); only one is used, and the unused one has weaker teardown logic.
+- Repo root is cluttered with ad-hoc fix documentation and shell scripts (CHROMEDRIVER_FIX.md, LOMBOK_FIX.md, quick-fix.sh, etc.), signaling trial-and-error patching rather than durable fixes.
+- Test-simulation logic (simulate.username.rename) is embedded directly inside the LoginPage constructor, mixing test-orchestration concerns into a page object.
+- ExtentReports boilerplate (extent.createTest(...)) is copy-pasted into all 16 @Test methods instead of being factored into a @BeforeMethod hook.
+- Driver-management strategy is inconsistent across browsers in BaseTest (Chrome and Firefox are constructed directly, Edge falls back to WebDriverManager only on exception).
+- Fragile test-data assumptions are embedded in code comments instead of using deterministic fixture data (see AdminAddUserTest.java).
+- ConfigReader loads config.properties via a relative filesystem path instead of a classpath resource, which breaks outside of "mvn test" run from the repo root.
+- Apache POI is declared as a dependency but is never used anywhere in the codebase.
+
+SECURITY RISKS
+- Plaintext credentials are committed to git in config.properties (valid.username=Admin, valid.password=admin123) and the file is not gitignored, so credentials persist in git history.
+- .gitignore mismatch: it ignores screenshots/ but the code writes to test-screenshots/, resulting in an actual screenshot PNG being committed to the repo.
+- Username is logged in plaintext to the ExtentReport HTML, which is uploaded as a CI artifact and, for the Healenium job, published to a public GitHub Pages site on every run.
+- Hardcoded external email recipient is baked into the CI pipeline, sending full QA reports to a fixed personal address with no per-environment control.
+- Broad catch (Exception e) blocks in BasePage and several page objects can mask real failures such as stale elements or crashed sessions as simple "not found" conditions.
+- XPath locators are built via raw string concatenation with runtime values, which is an injection-shaped code smell even though not currently exploitable against a fixed test application.
+- No dependency vulnerability scanning (OWASP Dependency-Check, Snyk, Dependabot) is configured in CI.
+
+BEST PRACTICE VIOLATIONS
+- Thread.sleep is used repeatedly instead of explicit waits, with InterruptedException silently swallowed in multiple places.
+- Implicit and explicit waits are mixed on the same driver (15s implicit wait, 30s explicit wait, and a separate 15s page-load wait), which is a known Selenium anti-pattern that causes unpredictable timeouts.
+- Locators rely heavily on brittle XPath: index-based selectors that assume fixed DOM ordering, and class-attribute selectors tied to CSS framework classes that break on styling changes.
+- No By.cssSelector or By.id usage exists anywhere across the reviewed page objects, despite these generally being more stable than XPath.
+- Full UI login is repeated in @BeforeMethod for every test instead of reusing a session, cookies, or an API-based login shortcut.
+- Logging is unstructured, using System.out.println throughout the codebase instead of a proper logging framework with levels.
+- Three overlapping TestNG suite XML files exist at the repo root (testng.xml, testng-all.xml, testng-login-valid.xml) with no clear indication of which is canonical.
+
+ACTIONABLE RECOMMENDATIONS
+- Remove committed credentials from config.properties and git history; rotate the demo password; load credentials from environment variables or a secrets manager instead.
+- Fix the .gitignore mismatch between screenshots/ and test-screenshots/, and delete the already-committed screenshot artifact.
+- Decide whether the project should be BDD: either add Cucumber with .feature files and step definitions wrapping the existing page objects, or update project naming and documentation to reflect that it is not BDD.
+- Replace all Thread.sleep calls with explicit WebDriverWait conditions and remove the global implicit wait to eliminate implicit/explicit wait mixing.
+- Delete the unused BaseTestWithSeleniumManager class or clearly document why two base test classes exist.
+- Move test-simulation logic out of LoginPage into a dedicated test-only helper so page objects remain free of test-orchestration concerns.
+- Replace brittle index-based and class-attribute XPath locators with id, data-testid, or CSS selectors wherever the application exposes them.
+- Factor repeated ExtentReports boilerplate into a shared @BeforeMethod hook.
+- Stop logging usernames to reports that are published publicly, and reconsider whether publishing Healenium reports to public GitHub Pages is intended.
+- Add SpotBugs and OWASP Dependency-Check to the Maven build, plus a Dependabot configuration for dependency hygiene.
+- Remove the unused Apache POI dependency and clean up root-level fix documentation and scripts.
+- Introduce slf4j or logback in place of System.out.println for consistent, level-controlled logging.
+
+FRAMEWORK IMPROVEMENT SUGGESTIONS
+
+Project Structure
+- Consolidate the three TestNG suite XML files into a single canonical suite, or clearly document the purpose of each and rename them accordingly.
+- Move page objects and utility classes into a clearly labeled test-support module if they are only ever used by tests, or formally document why they live under src/main/java.
+- Remove vendored third-party distributions (such as the full Healenium 2.1.10 folder) from the repo; reference pinned external artifacts or Docker images instead.
+- Delete or archive ad-hoc root-level fix documentation and shell scripts once their fixes are folded into the permanent build configuration.
+- Introduce environment-specific configuration files or Maven profiles (dev, qa, prod) instead of a single flat config.properties file.
+
+Page Object Model Enhancements
+- Keep page objects free of test-orchestration flags and simulation logic; such logic belongs in test classes or dedicated test utilities.
+- Introduce a base "Form" or "Component" abstraction for repeated UI patterns (e.g., username/password entry) to reduce duplication between LoginPage and AddUserPage.
+- Prefer stable, semantic locators (id, name, data-testid) over XPath tied to CSS classes or DOM position; document a locator strategy and enforce it in code review.
+- Avoid building XPath expressions via string concatenation with runtime values; use parameterized locator helper methods instead.
+- Delete unused or duplicate base classes (BaseTestWithSeleniumManager) to avoid confusion about which lifecycle is authoritative.
+
+Test Reliability and Maintainability
+- Standardize on explicit waits only; remove global implicit waits to prevent compounded timeout behavior.
+- Replace all Thread.sleep usage with WebDriverWait conditions tied to actual page state (e.g., wait for error text to become non-empty).
+- Avoid broad catch (Exception e) blocks that swallow errors; catch specific exceptions and log or rethrow unexpected ones.
+- Reduce repeated full UI logins across tests by reusing authenticated sessions or performing login via API/cookie injection where possible.
+- Factor repeated reporting boilerplate into shared setup hooks to reduce duplication and copy-paste drift across test classes.
+- Replace ad-hoc test-data assumptions embedded in comments with explicit, deterministic fixture data.
+
+Security-Aware Coding Practices
+- Never commit credentials, even for public demo environments; source them from environment variables, CI secrets, or a secrets manager.
+- Audit .gitignore regularly against actual output paths used by the code to prevent generated artifacts (screenshots, reports) from being committed.
+- Avoid logging sensitive or personally identifiable values (including usernames) to reports that may be published or retained as CI artifacts.
+- Restrict publication of CI-generated reports to private storage unless public publication is explicitly intended and reviewed.
+- Avoid string concatenation when building locators or queries from runtime values; use safe parameterization patterns.
+
+Recommended Tools
+- Static analysis and linting: SpotBugs, PMD, and Checkstyle integrated as Maven plugins with build-breaking thresholds for critical issues.
+- Dependency and vulnerability scanning: OWASP Dependency-Check plugin and GitHub Dependabot for automated dependency updates.
+- Logging: slf4j with logback for structured, level-controlled logging in place of System.out.println.
+- Reporting: continue with ExtentReports or evaluate Allure for richer historical trend reporting, while ensuring reports are not exposed publicly by default.
+- CI/CD: add a dedicated lint/static-analysis stage and a secrets-scanning stage (e.g., gitleaks or truffleHog) to the existing GitHub Actions pipeline before test execution.
