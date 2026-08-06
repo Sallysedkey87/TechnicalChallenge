@@ -9,11 +9,8 @@ import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
 
-/**
- * Base Page class that all page objects should extend
- * Contains common methods used across all pages
- */
 public class BasePage {
+
     protected WebDriver driver;
     protected WebDriverWait wait;
 
@@ -73,16 +70,12 @@ public class BasePage {
         return driver.getCurrentUrl();
     }
 
-    /**
-     * Wait for the page to be completely loaded (DOM ready state = complete)
-     */
     protected void waitForPageToLoad() {
         try {
-            // Wait for the document to be ready, but with a shorter timeout (15s instead of 30s)
             WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(15));
-            shortWait.until(driver -> {
+            shortWait.until(d -> {
                 try {
-                    JavascriptExecutor js = (JavascriptExecutor) driver;
+                    JavascriptExecutor js = (JavascriptExecutor) d;
                     Object readyState = js.executeScript("return document.readyState");
                     return readyState != null && readyState.toString().equals("complete");
                 } catch (Exception ex) {
@@ -90,26 +83,18 @@ public class BasePage {
                 }
             });
         } catch (Exception e) {
-            // Don't fail the test immediately, let the specific element waits handle failures
-            System.out.println("Warning: waitForPageToLoad timed out or failed: " + e.getMessage());
+            System.out.println("Warning: waitForPageToLoad timed out: " + e.getMessage());
         }
     }
 
-    /**
-     * Wait for the page to be loaded and a specific element to be visible
-     * @param locator The element locator to wait for
-     */
     protected void waitForPageToLoad(By locator) {
         waitForPageToLoad();
         waitForElementToBeVisible(locator);
     }
 
-    /**
-     * Wait for jQuery to complete (if jQuery is used on the page)
-     */
     protected void waitForJQueryToLoad() {
-        wait.until(driver -> {
-            JavascriptExecutor js = (JavascriptExecutor) driver;
+        wait.until(d -> {
+            JavascriptExecutor js = (JavascriptExecutor) d;
             return (Boolean) js.executeScript("return (typeof jQuery !== 'undefined') ? jQuery.active === 0 : true");
         });
     }

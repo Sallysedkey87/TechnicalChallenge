@@ -29,7 +29,6 @@ public class AdminAddUserTest extends BaseTest {
         systemUsersPage = new SystemUsersPage(driver);
         addUserPage = new AddUserPage(driver);
 
-        // Login with Admin credentials before each test
         loginPage.login(ConfigReader.getValidUsername(), ConfigReader.getValidPassword());
         Assert.assertTrue(dashboardPage.isLoginSuccessful(), "Login failed");
     }

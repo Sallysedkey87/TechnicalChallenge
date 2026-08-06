@@ -11,10 +11,6 @@ import org.testng.Assert;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
-/**
- * Test class for OrangeHRM Login functionality
- * Contains various test cases to validate login scenarios
- */
 public class LoginTest extends BaseTest {
 
     private LoginPage loginPage;
