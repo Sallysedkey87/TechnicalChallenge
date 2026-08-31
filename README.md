@@ -1,222 +1,215 @@
-# OrangeHRM Test Automation Framework
+# Selenium + TestNG Automation Framework
 
-## Overview
-This is a comprehensive test automation framework for OrangeHRM application, built using Selenium WebDriver, TestNG, and Java with Page Object Model (POM) design pattern.
+A scalable, Page-Object-based UI automation framework built with Java, Selenium WebDriver, and TestNG.
 
-## Technologies Used
-- **Java 11** - Programming language
-- **Selenium WebDriver 4.18.0** - Web automation
-- **TestNG 7.9.0** - Test framework
-- **Maven** - Build and dependency management
-- **WebDriverManager 5.6.3** - Automatic driver management
-- **ExtentReports 5.1.1** - Test reporting
-- **Apache POI 5.2.5** - Excel data handling
+## Stack
 
-## Framework Architecture
+| Concern            | Library                                  |
+|--------------------|-------------------------------------------|
+| Browser automation | Selenium WebDriver 4                      |
+| Test runner        | TestNG                                    |
+| Driver binaries     | WebDriverManager (auto-downloads drivers) |
+| Logging            | Log4j2                                    |
+| Reporting          | Allure                                    |
+| AI failure summary | Claude (Anthropic API), opt-in            |
+| Self-healing locators | Healenium, opt-in                      |
+| Build              | Maven                                     |
 
-### Design Pattern
-- **Page Object Model (POM)** - Separates page elements and test logic
-- **Page Factory** - For element initialization
-- **Data-Driven Testing** - Test data stored in config.properties
+## Project structure
 
-### Project Structure
 ```
-OrangeHRMTest/
-├── src/
-│   ├── main/
-│   │   └── java/
-│   │       └── com/orangehrm/
-│   │           ├── pages/           # Page Object classes
-│   │           │   ├── BasePage.java
-│   │           │   ├── LoginPage.java
-│   │           │   └── DashboardPage.java
-│   │           └── utils/           # Utility classes
-│   │               ├── ConfigReader.java
-│   │               ├── ScreenshotUtil.java
-│   │               └── ExtentReportManager.java
-│   └── test/
-│       ├── java/
-│       │   └── com/orangehrm/
-│       │       ├── base/            # Base test class
-│       │       │   └── BaseTest.java
-│       │       └── tests/           # Test classes
-│       │           └── LoginTest.java
-│       └── resources/
-│           └── config.properties    # Configuration file
-├── pom.xml                          # Maven dependencies
-├── testng.xml                       # TestNG suite configuration
-└── README.md                        # This file
+src/main/java/com/framework/
+├── core/
+│   ├── ConfigReader.java   # loads config.properties, -D overrides supported
+│   ├── DriverFactory.java  # creates/quits WebDriver per thread
+│   └── BaseTest.java       # TestNG @BeforeMethod/@AfterMethod driver lifecycle
+├── pages/
+│   ├── BasePage.java       # shared click/type/getText/wait helpers
+│   ├── LoginPage.java      # sample page object
+│   └── HomePage.java       # sample page object
+└── utils/
+    ├── WaitUtils.java       # centralised explicit waits
+    └── ScreenshotUtils.java # failure screenshot capture
+
+src/test/java/com/framework/
+├── ai/
+│   └── AiReportSummarizer.java # reads Allure results, asks Claude for a failure summary
+├── listeners/
+│   └── TestListener.java   # wires TestNG events -> Allure attachments + AI summary
+└── tests/
+    └── LoginTest.java      # sample test class
+
+src/test/resources/
+├── config.properties        # browser, baseUrl, timeouts, test data, self-healing toggle
+└── healenium.properties     # Healenium backend connection settings (self-healing)
+
+testng.xml                  # parallel cross-browser suite definition
 ```
 
-## Test Cases Covered
+## Running the tests
 
-### Login Test Scenarios
-1. ✅ **Valid Login** - Login with correct username and password
-2. ✅ **Invalid Username** - Login with wrong username
-3. ✅ **Invalid Password** - Login with wrong password
-4. ✅ **Blank Credentials** - Login without entering any credentials
-5. ✅ **Blank Username** - Login with only password
-6. ✅ **Blank Password** - Login with only username
-7. ✅ **Special Characters** - Login with special characters in username
-8. ✅ **SQL Injection** - Security test for SQL injection
-9. ✅ **Case Sensitivity** - Test username case sensitivity
-10. ✅ **Forgot Password Link** - Verify forgot password link is present
-
-## Prerequisites
-- Java JDK 11 or higher
-- Maven 3.6 or higher
-- Chrome browser (or Firefox/Edge)
-
-## Setup Instructions
-
-### 1. Clone the Repository
 ```bash
-cd /Users/sallysedky/Downloads/OrangeHRMTest
-```
-
-### 2. Install Dependencies
-```bash
-mvn clean install
-```
-
-### 3. Configure Test Data
-Edit `src/test/resources/config.properties` to customize:
-- Browser type (chrome/firefox/edge)
-- Application URL
-- Test credentials
-- Timeouts and wait times
-
-### 4. Run Tests
-
-#### Run all tests
-```bash
+# Default run (uses browser/baseUrl from config.properties + testng.xml)
 mvn test
+
+# Override browser or base URL from the command line / CI
+mvn test -Dbrowser=firefox -DbaseUrl=https://staging.example.com
+
+# Run headless
+mvn test -Dheadless=true
 ```
 
-#### Run specific test class
-```bash
-mvn test -Dtest=LoginTest
-```
+Reports and artifacts are written to `test-output/`:
+- `test-output/allure-results/` — raw Allure result JSON + screenshot attachments.
+  View with `allure serve test-output/allure-results`, or build a static site with
+  `allure generate test-output/allure-results -o test-output/allure-report`
+  (requires the [Allure commandline](https://allurereport.org/docs/install/) tool).
+- `test-output/screenshots/` — screenshots captured automatically on test failure
+- `test-output/logs/automation.log` — Log4j2 execution log
+- `test-output/` (TestNG default reports: `emailable-report.html`, `index.html`)
 
-#### Run tests using TestNG XML
-```bash
-mvn test -DsuiteXmlFile=testng.xml
-```
+### AI report summary
 
-#### Run in headless mode
-Change `headless=true` in config.properties
+**The idea:** raw Allure/TestNG output tells you *what* passed or failed, but
+not *why*, or which failures are actually related. After every suite run —
+passed, failed, or mixed — `AiReportSummarizer`
+(`src/test/java/com/framework/ai/AiReportSummarizer.java`) reads the Allure
+result JSON from `test-output/allure-results/` and asks an LLM (Claude) to
+turn that into a short markdown report at `test-output/ai-summary.md`:
+overall pass/fail counts, failures grouped into likely root-cause clusters
+with flaky/environment issues called out separately from real regressions,
+and notes on the passing tests where relevant. It runs once per suite (not
+per test), so it never slows down or affects individual test results.
 
-## Reports
+This is enabled by default (`aiSummary.enabled=true` in `config.properties`;
+set to `false`, or pass `-DaiSummary.enabled=false`, to turn it off).
 
-### ExtentReports
-- Location: `test-output/ExtentReport.html`
-- Open in browser to view detailed test results
-- Includes screenshots for failed tests
+**It will not call any API on its own — this requires your own Anthropic
+account and API key**, which is a paid subscription (Anthropic bills by
+usage; a free trial credit is typically available for new accounts). Without
+a key, `mvn test` still runs fine and `test-output/ai-summary.md` is still
+written, just with plain pass/fail counts and a note that AI analysis was
+skipped — nothing breaks, you just don't get the AI write-up.
 
-### TestNG Reports
-- Location: `test-output/index.html`
-- Default TestNG HTML report
+To enable the AI analysis:
 
-### Screenshots
-- Location: `screenshots/`
-- Automatically captured on test failure
-- Named with test name and timestamp
+1. Create/sign in to an Anthropic account and generate an API key at
+   [console.anthropic.com/settings/keys](https://console.anthropic.com/settings/keys)
+   (this is where the "subscription" — i.e. billing — is set up; the key
+   itself looks like `sk-ant-api03-...`).
+2. Put that key in the `ANTHROPIC_API_KEY` environment variable of the
+   **same terminal session** you'll run `mvn test` from (setting it in one
+   window doesn't carry over to another, and it doesn't persist once that
+   terminal closes unless you save it as shown below):
 
-## Configuration
+   ```bash
+   # macOS / Linux
+   export ANTHROPIC_API_KEY=sk-ant-api03-...
+   ```
 
-### config.properties
-```properties
-# Application URL
-app.url=https://opensource-demo.orangehrmlive.com/web/index.php/auth/login
+   ```powershell
+   # Windows PowerShell (prompt looks like "PS C:\...>")
+   $env:ANTHROPIC_API_KEY = "sk-ant-api03-..."
+   ```
 
-# Browser Configuration
-browser=chrome
-headless=false
+   ```cmd
+   :: Windows cmd.exe (prompt looks like "C:\...>", no "PS")
+   set ANTHROPIC_API_KEY=sk-ant-api03-...
+   ```
+3. Run `mvn test` from that same window, then open
+   `test-output/ai-summary.md`.
 
-# Test Credentials
-valid.username=Admin
-valid.password=admin123
+To persist the key across terminal sessions instead of setting it every
+time, add the `export`/`$env:` line to your shell profile (`~/.bashrc`,
+`~/.zshrc`, PowerShell `$PROFILE`), or set it as a permanent user/system
+environment variable via your OS settings. Either way, never commit the key
+to `config.properties` or any file in the repo — treat it like a password.
 
-# Timeouts (in seconds)
-implicit.wait=10
-explicit.wait=20
-page.load.timeout=30
-```
+### Self-healing locators (Healenium)
 
-## Key Features
+**The idea:** UI automation breaks constantly because a locator (`By.id`,
+`By.cssSelector`, etc.) stops matching after the app's markup changes, even
+when the element itself is still there in spirit — same button, new
+attribute. [Healenium](https://healenium.io/) sits between your test and
+Selenium as a proxy: it records how each locator resolved on passing runs,
+and when a locator later fails to find an element, it looks at the page's
+current DOM, finds the closest match to what used to be there, "heals" the
+locator on the fly so the test keeps running, and reports the drift so you
+can fix the locator for good.
 
-### 1. **Robust Wait Strategies**
-- Implicit and explicit waits
-- Custom wait methods in BasePage
+This is wired into `DriverFactory.initDriver()`
+(`src/main/java/com/framework/core/DriverFactory.java`): when self-healing
+is enabled, the raw `ChromeDriver`/`FirefoxDriver`/`EdgeDriver` is wrapped
+with `SelfHealingDriver.create(driver)` before any timeouts/window setup, so
+every locator call made through that driver (directly or via page objects
+extending `BasePage`) is eligible for healing. No changes to page objects or
+tests are required — healing is transparent at the `WebDriver` level.
 
-### 2. **Screenshot on Failure**
-- Automatic screenshot capture
-- Attached to ExtentReports
+It's **disabled by default** (`selfHealing.enabled=false` in
+`config.properties`) because it requires a running Healenium backend
+(a small service + Postgres database) to store and compare locator history —
+without that backend up, enabling it will cause driver initialization to
+fail trying to reach it.
 
-### 3. **Detailed Logging**
-- Step-by-step logging in reports
-- Console logging for debugging
+To enable it:
 
-### 4. **Cross-Browser Support**
-- Chrome, Firefox, Edge
-- Automatic driver management
+1. Start the Healenium backend (backend service + Postgres) via Docker Compose,
+   per the [Healenium quick-start guide](https://docs.healenium.io/getting-started/quickstart-guide).
+   By default it exposes the backend on `http://localhost:7878`.
+2. Point the framework at it in `src/test/resources/healenium.properties`:
+   - `hlm.server.url` — URL of the Healenium backend (default `http://localhost:7878`)
+   - `hlm.proxy.server.port` — local proxy port Healenium uses to intercept driver calls
+   - `hlm.session.timeout` — session timeout (seconds) for the healing proxy
+   - `hlm.score.cap` — minimum similarity score (0–1) a candidate element must
+     hit to be accepted as a healed replacement; raise it to be stricter about
+     what counts as "close enough"
+   - `hlm.heal.enabled` — master on/off switch on the Healenium side itself
+3. Turn it on for the framework: set `selfHealing.enabled=true` in
+   `config.properties`, or pass `-DselfHealing.enabled=true` on the command line:
 
-### 5. **Reusable Components**
-- BasePage with common methods
-- BaseTest with setup/teardown
-- Utility classes for common operations
+   ```bash
+   mvn test -DselfHealing.enabled=true
+   ```
+4. Run your tests as usual. When a locator can't find its element, Healenium
+   heals it, the test continues, and the healing event (old locator, new
+   locator, score) is recorded by the backend — check the Healenium backend's
+   reporting UI/API to review and promote healed locators back into your code.
 
-### 6. **Easy Maintenance**
-- Page Object Model
-- Centralized configuration
-- Modular design
+`selfHealing.recoveryTries` (`config.properties`) controls how many healing
+attempts Healenium makes per failed lookup before giving up and letting the
+original `NoSuchElementException` propagate.
 
-## Extending the Framework
+Self-healing is a safety net for locator drift, not a substitute for good
+locators — treat healed-locator reports as a todo list for updating page
+objects, not a permanent fix.
 
-### Add New Page Object
-1. Create new class extending `BasePage`
-2. Define locators as private By objects
-3. Create methods for page actions
+## Adding a new scenario (e.g. "search" or "checkout")
 
-### Add New Test
-1. Create test class extending `BaseTest`
-2. Initialize page objects in `@BeforeMethod`
-3. Write test methods with `@Test` annotation
+1. **Add a page object** in `src/main/java/com/framework/pages/`, extending `BasePage`.
+   Define locators as `By` constants and expose intention-revealing methods
+   (`searchFor(String term)`, not `typeIntoSearchBox(...)`).
+2. **Add test data** to `src/test/resources/config.properties` if needed (or a
+   dedicated `.properties`/CSV/JSON file under `src/test/resources` for larger data sets).
+3. **Add a test class** under `src/test/java/com/framework/tests/`, extending `BaseTest`.
+   Use the `driver` field BaseTest provides to construct your first page object; every
+   subsequent page navigation should be modeled by page objects returning the next page object.
+4. **Register the class** in `testng.xml` under the relevant `<test>` block's `<classes>`.
 
-### Add Test Data
-- Add to `config.properties` for simple data
-- Create Excel files for data-driven testing
+No changes to `BaseTest`, `DriverFactory`, or the listener are needed for new scenarios —
+that plumbing is scenario-agnostic by design.
 
-## Troubleshooting
+## Cross-browser / parallel execution
 
-### Common Issues
+`testng.xml` runs three `<test>` blocks (Chrome, Firefox, Edge) in parallel
+(`parallel="tests"`, `thread-count="3"`). `DriverFactory` uses a `ThreadLocal<WebDriver>`
+so each thread's driver is fully isolated — safe for parallel execution without
+extra locking in page objects or tests.
 
-**Issue**: WebDriver not found
-- **Solution**: WebDriverManager handles this automatically, ensure internet connection
+## Notes
 
-**Issue**: Element not found
-- **Solution**: Increase wait times in config.properties
-
-**Issue**: Tests fail on first run
-- **Solution**: Check internet connection and application availability
-
-## Best Practices Implemented
-
-✅ Page Object Model design pattern
-✅ DRY (Don't Repeat Yourself) principle
-✅ Proper wait strategies
-✅ Exception handling
-✅ Meaningful test names
-✅ Detailed reporting
-✅ Screenshot on failure
-✅ Configuration management
-✅ Parallel execution support (configurable)
-
-## Author
-Automation Test Engineer
-
-## Version
-1.0.0
-
-## Last Updated
-February 2026
+- Sample `LoginPage`/`HomePage` target the public demo app https://www.saucedemo.com
+  (already set as `baseUrl` in `config.properties`) so the suite runs out of the box.
+  Swap the locators/`baseUrl` for your own application under test.
+- Config resolution precedence: JVM `-D` system property > `config.properties` value.
+- Self-healing (Healenium) is off by default and requires its own backend service;
+  see [Self-healing locators](#self-healing-locators-healenium) above before enabling it.
