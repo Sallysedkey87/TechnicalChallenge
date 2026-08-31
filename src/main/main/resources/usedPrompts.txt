@@ -1,0 +1,98 @@
+AI PROMPT LOG
+Task: PIM - Add Employee & Verify in Employee List (OrangeHRM demo)
+Tool: Claude (Anthropic), used interactively as a pair-programming assistant inside the
+existing selenium-testng-framework repo.
+
+================================================================================
+PROMPTS USED
+================================================================================
+
+1. "You are acting as a senior QA automation engineer. Complete the following
+   automation technical task: PIM: Add Employee & Verify in Employee List ...
+   [full task brief: log in as Admin, PIM > Add Employee, save and capture the
+   auto-generated Employee Id, PIM > Employee List, search by full name, assert
+   exactly one row and that its Employee Id matches the captured one, cross-check
+   by searching Employee Id alone. Constraints: no reliance on row position or
+   static IDs; use at least two of (XPath axis traversal from name cell to id
+   cell, dynamic contains()/text() locators, explicit-wait handling of the
+   transient 'Successfully Saved' toast - no Thread.sleep). Deliverables:
+   AddEmployeePage.java, EmployeeListPage.java, AddEmployeeTest.java, PR note,
+   this prompt log, a review-comments file, a named branch, specific commit
+   messages, and demo instructions.]"
+
+2. "append on the current opened framework G1Task" - i.e. build the deliverables
+   inside the existing local `g1task` Maven project rather than scaffolding a
+   brand-new repository, and follow that project's existing conventions
+   (BasePage/BaseTest/WaitUtils/ConfigReader, Page Object Model, Log4j2 logging).
+
+3. "Omnia Abdullah" - full name supplied for the git branch name (deliverable #7).
+
+4. Implicit follow-up instruction taken from the task brief itself: do not
+   hardcode the Admin password anywhere in the repo; the user will supply it
+   themselves at run time.
+
+================================================================================
+AI-SUGGESTED ITEMS REJECTED OR REWRITTEN
+================================================================================
+
+1. REJECTED: Thread.sleep() for the "Successfully Saved" toast.
+   The first draft considered by the assistant (self-critiqued before being
+   written to disk) was to sleep ~4 seconds after clicking Save to let the toast
+   disappear before reading the Employee Id field. This was rejected because the
+   task explicitly forbids Thread.sleep and because a fixed sleep is both slower
+   than necessary and flaky under real network/render latency. Rewritten to use
+   WebDriverWait-backed calls: wait for the toast to become visible (confirms
+   the save actually succeeded, not just that the button was clicked), then wait
+   for it to become invisible, then poll the Employee Id input's `value`
+   attribute until it is non-blank (WaitUtils.waitForNonBlankAttribute), since
+   OrangeHRM fills that field in asynchronously after the save response.
+
+2. REWRITTEN: matching the Employee List row by index (e.g. first row after
+   sort, or `rows.get(0)`). An early sketch grabbed the first table row on the
+   (reasonable) assumption that a newly created record sorts to the top. This
+   was rewritten because the task explicitly calls this out as a known trap -
+   the table re-sorts, and the row position is not a stable signal. Replaced
+   with an XPath axis-traversal locator that finds the row whose cell text
+   contains the full employee name, then walks to that same row's Employee Id
+   cell as a sibling `div[@role='cell']`, regardless of where the row physically
+   sits in the table.
+
+3. REJECTED: locating the Employee Id field on the Add Employee form by a
+   generated `id` attribute (e.g. `#firstName_id` style guesses) or by CSS
+   nth-child position. OrangeHRM's oxd-* class names and ids are not guaranteed
+   stable across releases and nth-child breaks the moment the form layout
+   changes. Rewritten to locate the input relative to its `<label>` text
+   ("Employee Id") via `parent::div/following-sibling::div/input`, which only
+   depends on the (very stable) visible label text.
+
+4. REWRITTEN: submitting the Employee Name search without selecting the
+   autocomplete suggestion. A first pass just typed the name into the filter
+   and clicked Search directly. In manual testing against this OrangeHRM
+   behaviour pattern, autocomplete-style filters on this app are documented to
+   require an explicit suggestion click to bind the filter to a specific
+   record; typing alone can leave the filter in an unbound/free-text state.
+   Rewritten to wait for the autocomplete dropdown, click the option matched via
+   `contains()` on its text, and only then click Search.
+
+5. REJECTED: asserting only that the row list is "not empty" after search.
+   An early assertion draft checked `rowCount > 0`. The task requires proving
+   *exactly one* match and that the match's Employee Id equals the one captured
+   at creation, so this was tightened to `assertEquals(rowCount, 1)` plus an
+   explicit equality assertion on the captured vs. displayed Employee Id, for
+   both the name search and the Employee Id cross-check search.
+
+6. REJECTED: storing the Admin password in `config.properties` alongside the
+   username for convenience. Rewritten to read the password only from a JVM
+   system property (`-Dadmin.password=...`) or the `ADMIN_PASSWORD` environment
+   variable at test run time, with a clear `Assert.assertNotNull` failure
+   message if neither is supplied, so no credential is ever committed to the
+   repository.
+
+================================================================================
+ADDITIONAL PROMPTS (follow-up session)
+================================================================================
+
+5. "add all used prompts in usedprompts txt file and remove all comments from
+   all files" - follow-up instruction to (a) keep this prompt log up to date
+   with every prompt issued in the session, and (b) strip all comments
+   (Javadoc, block, and line comments) from the framework's source files.

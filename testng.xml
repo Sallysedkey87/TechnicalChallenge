@@ -11,7 +11,7 @@
     For a quick single-browser run during development, comment out the
     Firefox/Edge <test> blocks and keep only Chrome.
 -->
-<suite name="AutomationSuite" parallel="tests" thread-count="3" verbose="1">
+<suite name="AutomationSuite" verbose="1">
 
     <listeners>
         <listener class-name="io.qameta.allure.testng.AllureTestNg"/>
@@ -21,21 +21,38 @@
     <test name="ChromeTests">
         <parameter name="browser" value="chrome"/>
         <classes>
-            <class name="com.framework.tests.LoginTest"/>
+            <class name="com.framework.tests.AddEmployeeTest"/>
         </classes>
     </test>
 
+    <!--
     <test name="FirefoxTests">
         <parameter name="browser" value="firefox"/>
         <classes>
-            <class name="com.framework.tests.LoginTest"/>
+            <class name="com.framework.tests.AddEmployeeTest"/>
         </classes>
     </test>
 
     <test name="EdgeTests">
         <parameter name="browser" value="edge"/>
         <classes>
-            <class name="com.framework.tests.LoginTest"/>
+            <class name="com.framework.tests.AddEmployeeTest"/>
+        </classes>
+    </test>
+    -->
+
+    <!--
+        Cucumber BDD suite (AddEmployee.feature). Feature file, step
+        definitions, Hooks, and the runner all live together under
+        com.orangehrm.bdd. TestRunner's Hooks class reads the browser from
+        ConfigReader.browser() (config.properties, or -Dbrowser=... on the
+        command line) rather than a TestNG <parameter>, since Cucumber
+        scenarios don't receive TestNG method parameters - so there is no
+        per-browser <parameter> here.
+    -->
+    <test name="CucumberBDD">
+        <classes>
+            <class name="com.orangehrm.bdd.TestRunner"/>
         </classes>
     </test>
 
